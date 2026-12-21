@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dellivery</title>
+<style>
+  /* BLOCK: looks: light chat, bot messages as cards with a STOP action under them */
+  body { margin: 0; font-family: system-ui, sans-serif; background: #ece5dd; color: #111b21; display: flex; flex-direction: column; height: 100vh; }
+  header { background: #075e54; color: #fff; padding: 12px 16px; font-weight: 600; }
+  #log { flex: 1; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 75%; border-radius: 8px; white-space: pre-wrap; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+  .customer { background: #dcf8c6; align-self: flex-end; padding: 8px 10px; }
+  .agent { background: #fff; align-self: flex-start; width: min(430px, 85%); }   /* every bot card same width */
+  .agent .body { padding: 8px 10px; }
+  /* BLOCK: STOP notice docked under the header; slides away on scroll down, pops back on scroll up */
+  #notice { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 6px; text-align: center;
+            background: #fff8c4; color: #54656f; font-size: 13px; transition: transform .2s; }
+  #notice.hidden { transform: translateY(-110%); }
+  .time { color: #667781; font-size: 11px; text-align: right; margin-top: 2px; }
+  .action { display: block; width: 100%; border: 0; border-top: 1px solid #e9edef; background: none;
+            color: #c62828; padding: 10px; font-size: 15px; font-weight: 600; cursor: pointer; border-radius: 0 0 8px 8px; }
+  .action:hover { background: #f5f6f6; }
+  .action.quick { color: #075e54; border-radius: 0; }
+  /* BLOCK: picker + yes/no: rows of tap-able chips inside the latest bot card */
+  .picker { border-top: 1px solid #e9edef; padding: 8px 10px; }
+  .picker .label { color: #667781; font-size: 12px; margin: 4px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 16px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+  .chip.on { background: #075e54; color: #fff; }
+  .chip:disabled { border-color: #ccc; color: #aaa; cursor: default; }
+  .book { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: 16px; background: #075e54; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .book:disabled { background: #b5c9c5; cursor: default; }
+  .yesno { display: flex; border-top: 1px solid #e9edef; }
+  .yesno button { flex: 1; padding: 10px; border: 0; background: none; font-size: 15px; font-weight: 600; cursor: pointer;
+                 transition: background-color .25s ease-in, color .25s ease-in; }
+  .yesno button + button { border-left: 1px solid #e9edef; }   /* grey divider between the two halves */
+  .yesno .Confirm { background: #e3f4e8; color: #1b7f3b; }
+  .yesno .Change { background: #fff4cc; color: #8a6500; }
+  .yesno .Confirm:hover { background: #1b7f3b; color: #fff; }
+  .yesno .Change:hover { background: #f4b400; color: #fff; }
+  form { display: flex; gap: 8px; padding: 8px; background: #f0f0f0; }
+  input { flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; font-size: 16px; }
+  form button { padding: 10px 16px; border: 0; border-radius: 20px; background: #075e54; color: #fff; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>Dellivery</header>
+<div id="log" aria-live="polite"></div>
+<template id="notice-template"><div id="notice">Reply STOP to unsubscribe. You can do this anytime.</div></template>
+<form id="form">
+  <input id="text" placeholder="Type a message" autocomplete="off" aria-label="Message" required>
+  <button>Send</button>
+</form>
+
+<script>
+  // BLOCK: work out which shipment this page is for, from the address (/chat/<awb>)
+  const awb = location.pathname.split("/").pop();
+  const api = "/api/chat/" + awb;
+  const log = document.getElementById("log");
+  const input = document.getElementById("text");
+
+  // BLOCK: helper to make an element with a class and text (textContent: a customer can't inject code)
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  // BLOCK: day + time picker: tap a day, tap a time, tap Book (only open slots can be tapped)
+  function picker(days) {
+    const box = el("div", "picker");
+    let day = null, slot = null;
+    const dayRow = el("div", "chips"), slotRow = el("div", "chips");
+    const book = el("button", "book", "Book delivery");
+    book.disabled = true;
+    function drawSlots() {
+      slotRow.innerHTML = "";
+      for (const s of ["morning", "afternoon", "evening"]) {
+        const c = el("button", "chip" + (s === slot ? " on" : ""), s[0].toUpperCase() + s.slice(1));
+        c.type = "button";
+        c.disabled = !day || !day.slots.includes(s);
+        c.onclick = () => { slot = s; drawSlots(); };
+        slotRow.append(c);
+      }
+      book.disabled = !(day && slot);
+    }
+    for (const d of days) {
+      const c = el("button", "chip", d.label);
+      c.type = "button";
+      c.onclick = () => {
+        day = d;
+        if (!d.slots.includes(slot)) slot = null;
+        dayRow.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+        drawSlots();
+      };
+      dayRow.append(c);
+    }
+    book.type = "button";
+    book.onclick = () => send(`Deliver ${day.label}, ${slot}`, { date: day.value, slot });
+    drawSlots();
+    box.append(el("div", "label", "Pick a day"), dayRow, el("div", "label", "Pick a time"), slotRow, book);
+    return box;
+  }
+
+  // BLOCK: Change (left) | Confirm (right), split by a grey line. Change brings the picker back
+  function yesNo(buttons) {
+    const row = el("div", "yesno");
+    for (const b of ["Change", "Confirm"].filter(x => buttons.includes(x))) {
+      const c = el("button", b, b);
+      c.type = "button";
+      c.onclick = () => send(b);
+      row.append(c);
+    }
+    return row;
+  }
+
+  // BLOCK: draw the chat. Latest bot card gets the picker or Yes/No; every bot card gets STOP while open
+  function show(chat) {
+    log.innerHTML = "";
+    if (chat.status === "opted_out" && !chat.messages.length) {   // unsubscribed earlier: no messages, just say so
+      log.append(el("div", "time", "You have unsubscribed. We won't message you about this order."));
+      return;
+    }
+    if (chat.status === "open") log.append(document.getElementById("notice-template").content.cloneNode(true));
+    const lastAgent = chat.messages.map(m => m.from).lastIndexOf("agent");
+    chat.messages.forEach((m, i) => {
+      const bubble = el("div", "bubble " + m.from);
+      if (m.from === "agent") {
+        const body = el("div", "body", m.text);
+        body.append(el("div", "time", m.at));
+        bubble.append(body);
+        if (i === lastAgent && chat.ui && chat.ui.mode === "pick") bubble.append(picker(chat.ui.days));
+        if (i === lastAgent && chat.ui && chat.ui.mode === "confirm") bubble.append(yesNo(chat.ui.buttons));
+        if (chat.status === "open") {
+          const stop = el("button", "action", "STOP");
+          stop.type = "button";
+          stop.onclick = () => send("STOP");   // same path as typing STOP
+          bubble.append(stop);
+        }
+      } else {
+        bubble.textContent = m.text;
+        bubble.append(el("div", "time", m.at));
+      }
+      log.append(bubble);
+    });
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // BLOCK: hide the notice when scrolling down, show it when scrolling up
+  let lastTop = 0;
+  log.addEventListener("scroll", () => {
+    const notice = document.getElementById("notice");
+    if (notice) notice.classList.toggle("hidden", log.scrollTop > lastTop);
+    lastTop = log.scrollTop;
+  });
+
+  // BLOCK: on page load, fetch the conversation (the server writes the first message)
+  fetch(api)
+    .then(r => r.ok ? r.json() : r.json().then(e => { throw e.detail; }))
+    .then(show)
+    .catch(err => { log.textContent = err; });
+
+  // BLOCK: send a message to the server and redraw with the reply
+  async function send(text, pick = null) {
+    const r = await fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, pick }),
+    });
+    show(await r.json());
+  }
+
+  document.getElementById("form").onsubmit = (e) => {
+    e.preventDefault();
+    send(input.value);
+    input.value = "";
+  };
+</script>
+</body>
+</html>
