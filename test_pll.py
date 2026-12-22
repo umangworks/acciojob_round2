@@ -1,13 +1,11 @@
 """End-to-end check of the logic layer against the real TMS sandbox, with a fake LLM.
 Fake LLM = answers we'd expect from the real one, so this tests PLL + TMS, not the prompt.
 Run: python test_pll.py"""
-import llm
-import pll
 import tms
-from datetime import datetime
+from agent import llm, pll, replies, slots
 
 # BLOCK: fake LLM: message -> what a correct LLM would return
-day_after = pll.allowed_dates()[2].isoformat() if len(pll.allowed_dates()) > 2 else None
+day_after = slots.allowed_dates()[2].isoformat() if len(slots.allowed_dates()) > 2 else None
 FAKE = {
     "Main ghar pe nahi tha, parso subah theek hai": {"intent": "reattempt", "language": "hinglish", "date": day_after, "slot": "morning"},
     "Address galat hai. Flat [NUM1], Shanti Apartments, Sector 21, SBI ATM ke paas, pincode [PIN1]":
@@ -68,9 +66,9 @@ assert tms.call("GET", f"/v1/shipments/{c['ndr']['awb']}")["opted_out"] is True
 
 print("5. picker: a faked date is refused, then tomorrow + evening, then the Yes button")
 c = chat("FUTURE_DELIVERY_REQUESTED", {"date": "2030-01-01", "slot": "evening"},
-         {"date": pll.tomorrow(), "slot": "evening"}, "Confirm")
-assert c["messages"][2]["text"].startswith(pll.REPLIES[c["lang"]]["bad_date"].split("{")[0])  # refused
+         {"date": slots.tomorrow(), "slot": "evening"}, "Confirm")
+assert c["messages"][2]["text"].startswith(replies.REPLIES[c["lang"]]["bad_date"].split("{")[0])  # refused
 assert c["status"] == "done"
-assert tms.call("GET", f"/v1/shipments/{c['ndr']['awb']}")["next_attempt"] == {"date": pll.tomorrow(), "slot": "evening"}
+assert tms.call("GET", f"/v1/shipments/{c['ndr']['awb']}")["next_attempt"] == {"date": slots.tomorrow(), "slot": "evening"}
 
 print("all PLL checks passed")

@@ -1,6 +1,7 @@
 """Every message the bot can send, in 4 languages. Fixed text = the bot can never promise a discount.
 Hindi and Tamil drafted by AI: get a native speaker to check before demo.
-{x} = filled in by pll.py."""
+{x} = filled in by say(), at the bottom."""
+from agent.slots import allowed_dates, nice
 
 REPLIES = {
     "en": {
@@ -119,3 +120,13 @@ SLOTS = {
     "hi": {"morning": "सुबह", "afternoon": "दोपहर", "evening": "शाम"},
     "ta": {"morning": "காலை", "afternoon": "மதியம்", "evening": "மாலை"},
 }
+
+
+# BLOCK: pick reply text in the customer's language and fill the gaps
+def say(convo, key, **fill):
+    lang = convo["lang"] if convo["lang"] in REPLIES else "en"
+    fill.setdefault("brand", convo["ndr"]["brand"])
+    fill.setdefault("dates", ", ".join(nice(d) for d in allowed_dates()))
+    if "slot" in fill:
+        fill["slot"] = SLOTS[lang][fill["slot"]]
+    return REPLIES[lang][key].format(**fill)

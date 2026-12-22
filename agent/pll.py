@@ -1,85 +1,18 @@
-"""Python logic layer (PLL). Sits between customer, LLM and TMS. Makes every decision.
+"""Python logic layer (PLL): decisions only. Dates are in slots.py, masking in privacy.py, reply texts in replies.py.
 Flow: STOP check -> mask -> LLM -> unmask -> check -> confirm with customer -> TMS write."""
 import logging
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-import llm
 import tms
-from replies import REPLIES, SLOTS
+from agent import llm
+from agent.privacy import mask, unmask
+from agent.replies import REPLIES, say
+from agent.slots import IST, SLOT_END, allowed_dates, nice, now, open_slots, tomorrow
 
-PROMPT = Path("system_prompt.txt").read_text(encoding="utf-8")
-IST = ZoneInfo("Asia/Kolkata")
+PROMPT = Path(__file__).with_name("system_prompt.txt").read_text(encoding="utf-8")
 log = logging.getLogger("uvicorn.error")   # prints in the uvicorn terminal next to its INFO lines
-
-
-# BLOCK: slots end at 12:00, 16:00, 20:00. Today, a slot is only open if it ends more than an hour from now
-SLOT_END = {"morning": 12, "afternoon": 16, "evening": 20}
-
-
-def open_slots(day):
-    soon = datetime.now(IST) + timedelta(hours=1)
-    if day != soon.date() and day != datetime.now(IST).date():
-        return list(SLOT_END)
-    if soon.date() != datetime.now(IST).date():
-        return []                          # an hour from now is already tomorrow
-    return [slot for slot, end in SLOT_END.items() if soon.hour < end]
-
-
-# BLOCK: allowed delivery dates: today (only if a slot is still open) to 3 days ahead (IST), no Sundays
-def allowed_dates():
-    today = datetime.now(IST).date()
-    days = [today + timedelta(d) for d in range(4)]
-    return [d for d in days if d.weekday() != 6 and open_slots(d)]
-
-
-def tomorrow():
-    today = datetime.now(IST).date()
-    return next(d for d in allowed_dates() if d > today).isoformat()
-
-
-def now():
-    return datetime.now(IST).strftime("%H:%M")
-
-
-def nice(d):
-    return d.strftime("%a %d %b")           # e.g. "Wed 23 Dec"
-
-
-# BLOCK: mask: hide phone numbers, pincodes, house numbers before the LLM sees the text (legal)
-def mask(text):
-    secrets = {}
-    patterns = [
-        ("PHONE", r"(?:\+91[\s-]?)?\b[6-9]\d{9}\b"),
-        ("PIN", r"\b\d{5,6}\b"),             # 5-digit kept as PIN so we can reject it later
-        ("NUM", r"\b\d{3,4}\b"),             # house/flat numbers; 1-2 digits kept so "25 tarikh" works
-    ]
-    for label, pattern in patterns:
-        for i, value in enumerate(dict.fromkeys(re.findall(pattern, text)), 1):
-            token = f"[{label}{i}]"
-            secrets[token] = value
-            text = re.sub(rf"(?<!\d){re.escape(value)}(?!\d)", token, text)
-    return text, secrets
-
-
-def unmask(value, secrets):
-    if not value:
-        return value
-    for token, real in secrets.items():
-        value = value.replace(token, real)
-    return value
-
-
-# BLOCK: pick reply text in the customer's language and fill the gaps
-def say(convo, key, **fill):
-    lang = convo["lang"] if convo["lang"] in REPLIES else "en"
-    fill.setdefault("brand", convo["ndr"]["brand"])
-    fill.setdefault("dates", ", ".join(nice(d) for d in allowed_dates()))
-    if "slot" in fill:
-        fill["slot"] = SLOTS[lang][fill["slot"]]
-    return REPLIES[lang][key].format(**fill)
 
 
 # BLOCK: first message: which question to ask depends on why delivery failed
