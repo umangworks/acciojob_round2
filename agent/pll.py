@@ -104,6 +104,7 @@ def act(convo, intent, out, secrets):
             convo["pending"] = None
             return say(convo, "handoff")
         convo["status"] = "done"
+        convo["outcome"] = p["action"]               # reattempt / address / prepaid / rto: for metrics
         convo["pending"] = None
         return say(convo, p["done"], **p["fill"])
 
