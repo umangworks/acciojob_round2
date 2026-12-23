@@ -124,7 +124,7 @@
     info.append(el("div", "", `${n.awb} · ${n.brand} · ${n.reason_code} · attempt ${n.attempt_no} · ${n.payment_mode} ₹${n.cod_amount ?? "-"}`),
                 el("div", "", `${n.customer.name} · ${n.customer.phone} · ${a.line1 || ""}, ${a.city || ""} ${a.pincode || ""}`),
                 el("div", "", "Courier said: " + (n.courier_remark || "-")),
-                el("div", "", "Status: " + convo.status + (convo.outcome ? " · outcome: " + convo.outcome : "")));
+                el("div", "", "Chat: " + convo.status + " · Fix in TMS: " + (convo.outcome || "none yet")));   // two separate facts: can we message them / what got fixed
     const btns = el("div", "btns");
     const noContact = ["done", "closed", "opted_out"].includes(convo.status);   // chat ended politely: no takeover
     // BLOCK: buttons only while the chat is live (open / needs_human / human): take over, hand back, resolve with outcome
