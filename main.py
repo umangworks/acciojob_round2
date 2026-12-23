@@ -99,6 +99,7 @@ def admin_chat(awb: str):
 
 # BLOCK: desk buttons: take over (bot goes quiet), hand back to bot, mark resolved
 DESK_STATUS = {"takeover": "human", "handback": "open", "resolve": "done"}
+ENDED = ("done", "closed", "opted_out")
 
 
 class DeskAction(BaseModel):
@@ -109,12 +110,10 @@ class DeskAction(BaseModel):
 @app.post("/api/admin/chats/{awb}/status", dependencies=[Depends(desk_only)])
 def admin_status(awb: str, act: DeskAction):
     convo = admin_chat(awb)
-    if convo["status"] == "opted_out" or act.action not in DESK_STATUS:
-        raise HTTPException(400, "Not allowed")   # customer said STOP: nobody messages them, not even the desk
-    if convo["status"] in ("closed", "done") and act.action != "resolve":
-        raise HTTPException(400, "Chat ended")    # done = fixed, closed = we promised silence: desk may only record the outcome
-    if convo["status"] not in ("closed", "done"):  # ended chats stay ended, so they can't be reopened by accident
-        convo["status"] = DESK_STATUS[act.action]
+    # BLOCK: ended chats are final: done (fixed), closed (bot said goodbye), opted out (STOP). Desk acts on the rest only
+    if convo["status"] in ENDED or act.action not in DESK_STATUS:
+        raise HTTPException(400, "Chat ended")
+    convo["status"] = DESK_STATUS[act.action]
     convo["pending"] = None
     if act.action == "resolve":
         convo["outcome"] = act.outcome            # ponytail: desk does the TMS change itself; console only records it
@@ -130,7 +129,7 @@ class DeskReply(BaseModel):
 @app.post("/api/admin/chats/{awb}/reply", dependencies=[Depends(desk_only)])
 def admin_reply(awb: str, msg: DeskReply):
     convo = admin_chat(awb)
-    if convo["status"] in ("opted_out", "closed", "done"):
+    if convo["status"] in ENDED:
         raise HTTPException(400, "Chat ended: customer can't be messaged on it")
     convo["status"] = "human"
     convo["messages"].append({"from": "agent", "by": "desk", "text": msg.text, "at": now()})

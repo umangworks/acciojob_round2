@@ -24,7 +24,7 @@
   #chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #info { padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; font-size: 14px; }
   #info .btns { margin-top: 8px; display: flex; gap: 8px; }
-  #info button, #reply button { padding: 6px 14px; border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 6px; cursor: pointer; }
+  #info button, #info select, #reply button { padding: 6px 14px; border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 6px; cursor: pointer; }
   #info button:hover, #reply button:hover { background: #075e54; color: #fff; }
   #msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
   .m { max-width: 70%; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; font-size: 14px; background: #fff; align-self: flex-start; }
@@ -124,14 +124,22 @@
                 el("div", "", "Courier said: " + (n.courier_remark || "-")),
                 el("div", "", "Status: " + convo.status + (convo.outcome ? " · outcome: " + convo.outcome : "")));
     const btns = el("div", "btns");
-    const noContact = ["opted_out", "closed", "done"].includes(convo.status);   // chat ended: nobody messages the customer
-    if (convo.status !== "opted_out") {
-      const acts = noContact ? [["resolve", "Mark resolved"]] : [["takeover", "Take over"], ["handback", "Hand back to bot"], ["resolve", "Mark resolved"]];
-      for (const [act, label] of acts) {
+    const noContact = ["done", "closed", "opted_out"].includes(convo.status);   // chat ended politely: no takeover
+    // BLOCK: buttons only while the chat is live (open / needs_human / human): take over, hand back, resolve with outcome
+    if (!noContact) {
+      for (const [act, label] of [["takeover", "Take over"], ["handback", "Hand back to bot"]]) {
         const b = el("button", "", label);
         b.onclick = () => desk(awb, act);
         btns.append(b);
       }
+    }
+    if (!noContact) {
+      const pick = el("select", "");   // outcome for the rescued % metric, picked here instead of a popup
+      pick.setAttribute("aria-label", "Outcome");
+      for (const o of ["reattempt", "address", "payment-mode", "rto", "other"]) pick.append(new Option(o, o));
+      const b = el("button", "", "Mark resolved");
+      b.onclick = () => desk(awb, "resolve", pick.value);
+      btns.append(pick, b);
     }
     info.append(btns);
     const msgs = el("div", ""); msgs.id = "msgs";
@@ -152,19 +160,14 @@
       };
       box.append(form);
     } else {
-      box.append(el("div", "empty", { closed: "Chat closed: we told the customer we won't message again.", done: "Fixed and written to TMS. Chat ended.",
-                                     opted_out: "Customer opted out. Nobody may message them." }[convo.status]));
+      box.append(el("div", "empty", convo.status === "opted_out" ? "Customer opted out. Nobody may message them." : "Chat ended."));
     }
     msgs.scrollTop = msgs.scrollHeight;
   }
 
   // BLOCK: desk buttons. Resolve asks what happened, for the rescued % metric
-  async function desk(awb, action) {
-    let outcome = null;
-    if (action === "resolve") {
-      outcome = prompt("Outcome? reattempt / address / payment-mode / rto / other", "reattempt");
-      if (outcome === null) return;
-    }
+  // BLOCK: desk buttons -> server
+  async function desk(awb, action, outcome = null) {
     await fetch(api + "/" + awb + "/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, outcome }) });
     refresh();
   }
