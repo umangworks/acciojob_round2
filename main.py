@@ -109,6 +109,7 @@ def admin_timeline(awb: str):
 # BLOCK: desk buttons: take over (bot goes quiet), hand back to bot, mark resolved
 DESK_STATUS = {"takeover": "human", "handback": "open", "resolve": "done"}
 ENDED = ("done", "closed", "opted_out")
+OUTCOMES = ("reattempt", "address", "payment-mode", "rto", "other")
 
 
 class DeskAction(BaseModel):
@@ -124,6 +125,8 @@ def admin_status(awb: str, act: DeskAction):
         raise HTTPException(400, "Chat ended")
     convo["status"] = DESK_STATUS[act.action]
     convo["pending"] = None
+    if act.action == "resolve" and act.outcome not in OUTCOMES:
+        raise HTTPException(400, "Pick an outcome")
     if act.action == "resolve":
         convo["outcome"] = act.outcome            # ponytail: desk does the TMS change itself; console only records it
     db.save(convo)

@@ -138,8 +138,13 @@
     if (!noContact) {
       const pick = el("select", "");   // outcome for the rescued % metric, picked here instead of a popup
       pick.setAttribute("aria-label", "Outcome");
-      for (const o of ["reattempt", "address", "payment-mode", "rto", "other"]) pick.append(new Option(o, o));
+      // no default: desk must pick what actually happened, so a lazy click can't count a fake rescue
+      pick.append(new Option("Pick outcome…", ""));
+      for (const [v, label] of [["reattempt", "Re-attempt booked"], ["address", "Address fixed"], ["payment-mode", "Switched to prepaid"],
+                                ["rto", "Return (RTO)"], ["other", "Nothing fixed / other"]]) pick.append(new Option(label, v));
       const b = el("button", "", "Mark resolved");
+      b.disabled = true;
+      pick.onchange = () => { b.disabled = !pick.value; };
       b.onclick = () => desk(awb, "resolve", pick.value);
       btns.append(pick, b);
     }
