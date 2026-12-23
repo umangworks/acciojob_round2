@@ -122,8 +122,10 @@
                 el("div", "", "Courier said: " + (n.courier_remark || "-")),
                 el("div", "", "Status: " + convo.status + (convo.outcome ? " · outcome: " + convo.outcome : "")));
     const btns = el("div", "btns");
+    const noContact = ["opted_out", "closed"].includes(convo.status);   // nobody may message the customer on these
     if (convo.status !== "opted_out") {
-      for (const [act, label] of [["takeover", "Take over"], ["handback", "Hand back to bot"], ["resolve", "Mark resolved"]]) {
+      const acts = noContact ? [["resolve", "Mark resolved"]] : [["takeover", "Take over"], ["handback", "Hand back to bot"], ["resolve", "Mark resolved"]];
+      for (const [act, label] of acts) {
         const b = el("button", "", label);
         b.onclick = () => desk(awb, act);
         btns.append(b);
@@ -137,7 +139,7 @@
       msgs.append(d);
     }
     box.append(info, msgs);
-    if (convo.status !== "opted_out") {
+    if (!noContact) {
       const form = el("form", ""); form.id = "reply";
       const input = el("input", ""); input.placeholder = "Reply as desk (takes over from bot)"; input.required = true;
       form.append(input, el("button", "", "Send"));
@@ -148,7 +150,7 @@
       };
       box.append(form);
     } else {
-      box.append(el("div", "empty", "Customer opted out. Nobody may message them."));
+      box.append(el("div", "empty", convo.status === "closed" ? "Chat closed: we told the customer we won't message again." : "Customer opted out. Nobody may message them."));
     }
     msgs.scrollTop = msgs.scrollHeight;
   }
