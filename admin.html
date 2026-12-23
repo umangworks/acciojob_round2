@@ -13,7 +13,7 @@
   main { flex: 1; display: flex; min-height: 0; }
   #side { width: 420px; display: flex; flex-direction: column; background: #fff; border-right: 1px solid #ddd; }
   .filters { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid #eee; }
-  .filters input, .filters select { flex: 1; padding: 6px; font-size: 14px; }
+  .filters input, .filters select { flex: 1; min-width: 0; box-sizing: border-box; padding: 6px; font-size: 14px; }   /* min-width 0: boxes shrink to fit instead of spilling out */
   #list { overflow-y: auto; flex: 1; }
   .row { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px; font-size: 14px; }
   .row:hover, .row.on { background: #f5f6f6; }
@@ -26,6 +26,8 @@
   #info .btns { margin-top: 8px; display: flex; gap: 8px; }
   #info button, #info select, #reply button { padding: 6px 14px; border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 6px; cursor: pointer; }
   #info button:hover, #reply button:hover { background: #075e54; color: #fff; }
+  .timeline { margin-top: 8px; padding: 8px; background: #f5f6f6; border-radius: 6px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+  .timeline .ours { color: #075e54; }   /* our events in green, TMS events in black */
   #msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
   .m { max-width: 70%; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; font-size: 14px; background: #fff; align-self: flex-start; }
   .m.customer { background: #dcf8c6; align-self: flex-end; } .m.desk { background: #fff4cc; }
@@ -141,6 +143,9 @@
       b.onclick = () => desk(awb, "resolve", pick.value);
       btns.append(pick, b);
     }
+    const tl = el("button", "", "TMS timeline");
+    tl.onclick = () => timeline(awb, info, tl);
+    btns.append(tl);
     info.append(btns);
     const msgs = el("div", ""); msgs.id = "msgs";
     for (const m of convo.messages) {
@@ -166,6 +171,25 @@
   }
 
   // BLOCK: desk buttons. Resolve asks what happened, for the rescued % metric
+  // BLOCK: per-shipment timeline: TMS events (failed, rescheduled, address...) merged with our own (bot contacted, chat ended), oldest first
+  async function timeline(awb, info, btn) {
+    btn.disabled = true;
+    const r = await fetch(api + "/" + awb + "/timeline");
+    btn.disabled = false;
+    const box = el("div", "timeline");
+    if (!r.ok) { box.textContent = "TMS not answering, try again"; info.append(box); return; }
+    const ship = await r.json(), row = chats.find(c => c.awb === awb) || {};
+    const events = ship.timeline.map(e => ({ at: e.at, text: e.event + (e.detail ? ": " + e.detail : ""), ours: false }));
+    if (row.started_at && row.messages) events.push({ at: row.started_at, text: "BOT_CONTACTED: first message sent", ours: true });
+    if (row.resolved_at) events.push({ at: row.resolved_at, text: "CHAT_ENDED: " + row.status + (row.outcome ? " (" + row.outcome + ")" : ""), ours: true });
+    events.sort((a, b) => new Date(a.at) - new Date(b.at));
+    const next = ship.next_attempt ? ` · next attempt ${ship.next_attempt.date} ${ship.next_attempt.slot}` : "";
+    box.append(el("b", "", `TMS now: ${ship.status}${next}${ship.opted_out ? " · opted out" : ""}`));
+    for (const e of events) box.append(el("div", e.ours ? "ours" : "", new Date(e.at).toLocaleString() + " · " + e.text));
+    info.querySelector(".timeline")?.remove();
+    info.append(box);
+  }
+
   // BLOCK: desk buttons -> server
   async function desk(awb, action, outcome = null) {
     await fetch(api + "/" + awb + "/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, outcome }) });

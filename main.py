@@ -97,6 +97,15 @@ def admin_chat(awb: str):
     return convo
 
 
+# BLOCK: shipment's live state + timeline from TMS (asked only when the desk clicks, so refreshes don't eat the rate limit)
+@app.get("/api/admin/chats/{awb}/timeline", dependencies=[Depends(desk_only)])
+def admin_timeline(awb: str):
+    try:
+        return tms.get_shipment(awb)
+    except Exception:
+        raise HTTPException(502, "TMS not answering, try again")
+
+
 # BLOCK: desk buttons: take over (bot goes quiet), hand back to bot, mark resolved
 DESK_STATUS = {"takeover": "human", "handback": "open", "resolve": "done"}
 ENDED = ("done", "closed", "opted_out")

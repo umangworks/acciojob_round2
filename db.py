@@ -38,9 +38,9 @@ def save(convo):
 def list_chats():
     with psycopg.connect(URL) as conn:
         rows = conn.execute("""SELECT awb, status, outcome, convo->'ndr'->>'brand', convo->'ndr'->>'reason_code',
-                convo->>'lang', started_at, last_msg_at, jsonb_array_length(convo->'messages')
+                convo->>'lang', started_at, last_msg_at, jsonb_array_length(convo->'messages'), resolved_at
             FROM conversations ORDER BY status = 'needs_human' DESC, last_msg_at DESC""").fetchall()
-    keys = ["awb", "status", "outcome", "brand", "reason", "lang", "started_at", "last_msg_at", "messages"]
+    keys = ["awb", "status", "outcome", "brand", "reason", "lang", "started_at", "last_msg_at", "messages", "resolved_at"]
     return [dict(zip(keys, r)) for r in rows]
 
 
