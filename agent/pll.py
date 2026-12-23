@@ -45,18 +45,27 @@ def handle(convo, text, pick=None):
     return reply
 
 
+# BLOCK: customer went quiet: one reminder; quiet again -> desk's queue (Ritu: "One reminder. Then it comes to my team.")
+def nudge(convo):
+    if convo.get("reminded"):
+        convo["status"] = "needs_human"
+    else:
+        convo["reminded"] = True
+        convo["messages"].append({"from": "agent", "text": say(convo, "reminder"), "at": now()})
+
+
 # BLOCK: tap buttons on the confirm card: exact text, no LLM needed
 BUTTONS = {"Confirm": {"intent": "confirm_yes"}, "Change": {"intent": "confirm_no"}}   # Change -> picker shows again
 
 
 def decide(convo, text, pick=None):
-    # BLOCK: finished or opted out -> say nothing ever again
+    # BLOCK: STOP (typed or button) -> opt out without asking the LLM. Checked first: works even when the desk has the chat
+    if text.strip().upper() == "STOP" and convo["status"] != "opted_out":
+        return opt_out(convo)
+
+    # BLOCK: finished, opted out, or a person is handling it -> bot says nothing
     if convo["status"] != "open":
         return None
-
-    # BLOCK: STOP (typed or button) -> opt out without asking the LLM
-    if text.strip().upper() == "STOP":
-        return opt_out(convo)
 
     # BLOCK: day + time picked from the picker -> same checks as typed answers (never trust the page either)
     if pick:
@@ -84,7 +93,12 @@ def ask_llm(convo, text):
               .replace("{pending}", waiting_for(convo))
               .replace("{today}", datetime.now(IST).strftime("%Y-%m-%d (%A), %H:%M"))
               .replace("{allowed_dates}", "\n".join(f"  {d.isoformat()} ({d.strftime('%A')})" for d in allowed_dates())))
+    before = dict(llm.usage)
     out = llm.classify(prompt, masked)
+    # BLOCK: tokens this chat used, for cost per rescued shipment (ponytail: global counter diff, fine with one worker)
+    t = convo.setdefault("tokens", {"in": 0, "out": 0})
+    t["in"] += llm.usage["input_tokens"] - before["input_tokens"]
+    t["out"] += llm.usage["output_tokens"] - before["output_tokens"]
     log.info("LLM saw: %s | returned: %s", masked, out)   # masked text only, safe to log
     return out, secrets
 
@@ -163,7 +177,14 @@ def act(convo, intent, out, secrets):
         return say(convo, "no_promise")
     if intent == "abuse":
         convo["status"] = "closed"
+        convo["pending"] = None                       # nothing left waiting for Confirm once we close
         return say(convo, "closed")
+
+    # BLOCK: customer says something only a person can check (already got it, rider never came) -> hand to the desk
+    if intent == "needs_human":
+        convo["status"] = "needs_human"
+        convo["pending"] = None
+        return say(convo, "desk")
     if intent == "off_topic":
         return say(convo, "off_topic")
     if out.get("missing"):

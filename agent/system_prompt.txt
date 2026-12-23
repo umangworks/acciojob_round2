@@ -23,6 +23,7 @@ INTENTS (choose exactly one)
 - opt_out: asks us to stop messaging them ("stop bhejna band karo", "don't message me").
 - discount_request: asks for a discount, refund or free delivery.
 - abuse: insults or angry complaints. "stop wasting my time" is abuse, NOT opt_out.
+- needs_human: says something a person must check: already received the parcel, the delivery person never came or lied about the attempt, wrong or damaged item, paid already.
 - off_topic: anything unrelated to this delivery.
 - unclear: about the delivery but details are missing or ambiguous. Say what is missing.
 

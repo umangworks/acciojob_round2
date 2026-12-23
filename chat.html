@@ -117,13 +117,16 @@
   }
 
   // BLOCK: draw the chat. Latest bot card gets the picker or Yes/No; every bot card gets STOP while open
+  let seen = "";
   function show(chat) {
+    const live = ["open", "human", "needs_human"].includes(chat.status);   // STOP still offered while a person handles it
+    seen = chat.status + chat.messages.length;
     log.innerHTML = "";
     if (chat.status === "opted_out" && !chat.messages.length) {   // unsubscribed earlier: no messages, just say so
       log.append(el("div", "time", "You have unsubscribed. We won't message you about this order."));
       return;
     }
-    if (chat.status === "open") log.append(document.getElementById("notice-template").content.cloneNode(true));
+    if (live) log.append(document.getElementById("notice-template").content.cloneNode(true));
     const lastAgent = chat.messages.map(m => m.from).lastIndexOf("agent");
     chat.messages.forEach((m, i) => {
       const bubble = el("div", "bubble " + m.from);
@@ -133,7 +136,7 @@
         bubble.append(body);
         if (i === lastAgent && chat.ui && chat.ui.mode === "pick") bubble.append(picker(chat.ui.days));
         if (i === lastAgent && chat.ui && chat.ui.mode === "confirm") bubble.append(yesNo(chat.ui.buttons));
-        if (chat.status === "open") {
+        if (live) {
           const stop = el("button", "action", "STOP");
           stop.type = "button";
           stop.onclick = () => send("STOP");   // same path as typing STOP
@@ -161,6 +164,14 @@
     .then(r => r.ok ? r.json() : r.json().then(e => { throw e.detail; }))
     .then(show)
     .catch(err => { log.textContent = err; });
+
+  // BLOCK: every 10s look for new messages (desk replies); redraw only if something changed, so a half-picked slot isn't wiped
+  setInterval(async () => {
+    const r = await fetch(api);
+    if (!r.ok) return;
+    const chat = await r.json();
+    if (chat.status + chat.messages.length !== seen) show(chat);
+  }, 10000);
 
   // BLOCK: send a message to the server and redraw with the reply
   async function send(text, pick = null) {

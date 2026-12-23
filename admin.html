@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dellivery desk</title>
+<style>
+  /* BLOCK: looks: metrics bar on top, chat list left, one chat right */
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f0f2f5; color: #111b21; display: flex; flex-direction: column; height: 100vh; }
+  header { background: #075e54; color: #fff; padding: 10px 16px; display: flex; gap: 24px; align-items: center; }
+  header b { font-size: 18px; margin-right: auto; }
+  .tile { text-align: center; } .tile div { font-size: 20px; font-weight: 700; } .tile span { font-size: 12px; opacity: .8; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #side { width: 420px; display: flex; flex-direction: column; background: #fff; border-right: 1px solid #ddd; }
+  .filters { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid #eee; }
+  .filters input, .filters select { flex: 1; padding: 6px; font-size: 14px; }
+  #list { overflow-y: auto; flex: 1; }
+  .row { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px; font-size: 14px; }
+  .row:hover, .row.on { background: #f5f6f6; }
+  .row small { color: #667781; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e9edef; height: fit-content; }
+  .needs_human { background: #fde2e1; color: #b3261e; } .human { background: #fff4cc; color: #8a6500; }
+  .done { background: #e3f4e8; color: #1b7f3b; } .open { background: #e1effe; color: #1a56db; }
+  #chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #info { padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; font-size: 14px; }
+  #info .btns { margin-top: 8px; display: flex; gap: 8px; }
+  #info button, #reply button { padding: 6px 14px; border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 6px; cursor: pointer; }
+  #info button:hover, #reply button:hover { background: #075e54; color: #fff; }
+  #msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .m { max-width: 70%; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; font-size: 14px; background: #fff; align-self: flex-start; }
+  .m.customer { background: #dcf8c6; align-self: flex-end; } .m.desk { background: #fff4cc; }
+  .m small { display: block; color: #667781; font-size: 11px; }
+  #reply { display: flex; gap: 8px; padding: 8px; background: #fff; border-top: 1px solid #ddd; }
+  #reply input { flex: 1; padding: 8px; font-size: 14px; }
+  .empty { margin: auto; color: #667781; }
+</style>
+</head>
+<body>
+<header><b>Dellivery desk</b><div id="metrics" style="display:flex;gap:24px"></div></header>
+<main>
+  <section id="side">
+    <div class="filters">
+      <input id="q" placeholder="Search AWB" aria-label="Search AWB">
+      <select id="fstatus" aria-label="Status"><option value="">All status</option></select>
+      <select id="fbrand" aria-label="Brand"><option value="">All brands</option></select>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section id="chat"><div class="empty">Pick a chat</div></section>
+</main>
+<script>
+  // BLOCK: helper to make an element with text (textContent: customer text can't inject code)
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  const api = "/api/admin/chats";
+  let chats = [], current = null;
+
+  // BLOCK: metrics bar
+  function showMetrics(m) {
+    const box = document.getElementById("metrics");
+    box.innerHTML = "";
+    const med = m.median_minutes_to_resolve == null ? "–" : m.median_minutes_to_resolve + " min";
+    const cost = m.rupees_per_rescue == null ? "–" : "₹" + m.rupees_per_rescue;
+    for (const [label, v] of [["Contacted", m.contacted], ["Resolved", m.resolved], ["Rescued", m.rescued_pct + "%"],
+                              ["RTO", m.rto_pct + "%"], ["Median time to resolve", med], ["AI cost per rescue", cost]]) {
+      const t = el("div", "tile"); t.append(el("div", "", v), el("span", "", label)); box.append(t);
+    }
+  }
+
+  // BLOCK: fill the filter dropdowns from what's in the list (keeps the current choice)
+  function fillSelect(id, values) {
+    const s = document.getElementById(id), keep = s.value;
+    s.length = 1;
+    for (const v of [...new Set(values)].sort()) s.append(new Option(v, v));
+    s.value = keep;
+  }
+
+  // BLOCK: chat list, filtered by AWB search, status, brand
+  function showList() {
+    const q = document.getElementById("q").value.trim().toUpperCase();
+    const fs = document.getElementById("fstatus").value, fb = document.getElementById("fbrand").value;
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+    for (const c of chats) {
+      if ((q && !c.awb.includes(q)) || (fs && c.status !== fs) || (fb && c.brand !== fb)) continue;
+      const row = el("div", "row" + (c.awb === current ? " on" : ""));
+      row.append(el("div", "", c.awb + " · " + c.brand), el("span", "badge " + c.status, c.status));
+      row.append(el("small", "", c.reason + " · " + c.lang + " · " + c.messages + " msgs" + (c.outcome ? " · " + c.outcome : "")),
+                 el("small", "", new Date(c.last_msg_at).toLocaleString()));
+      row.onclick = () => openChat(c.awb);
+      list.append(row);
+    }
+  }
+
+  async function refresh() {
+    const r = await fetch(api);
+    const data = await r.json();
+    chats = data.chats;
+    showMetrics(data.metrics);
+    fillSelect("fstatus", chats.map(c => c.status));
+    fillSelect("fbrand", chats.map(c => c.brand));
+    showList();
+    if (current) openChat(current, true);
+  }
+
+  // BLOCK: one chat: shipment details, desk buttons, messages, reply box
+  async function openChat(awb, quiet) {
+    const convo = await (await fetch(api + "/" + awb)).json();
+    const box = document.getElementById("chat");
+    if (quiet && box.dataset.seen === convo.status + convo.messages.length) return;   // nothing new: don't wipe a half-typed reply
+    current = awb; box.dataset.seen = convo.status + convo.messages.length;
+    showList();
+    const n = convo.ndr, a = n.address || {};
+    box.innerHTML = "";
+    const info = el("div", ""); info.id = "info";
+    info.append(el("div", "", `${n.awb} · ${n.brand} · ${n.reason_code} · attempt ${n.attempt_no} · ${n.payment_mode} ₹${n.cod_amount ?? "-"}`),
+                el("div", "", `${n.customer.name} · ${n.customer.phone} · ${a.line1 || ""}, ${a.city || ""} ${a.pincode || ""}`),
+                el("div", "", "Courier said: " + (n.courier_remark || "-")),
+                el("div", "", "Status: " + convo.status + (convo.outcome ? " · outcome: " + convo.outcome : "")));
+    const btns = el("div", "btns");
+    if (convo.status !== "opted_out") {
+      for (const [act, label] of [["takeover", "Take over"], ["handback", "Hand back to bot"], ["resolve", "Mark resolved"]]) {
+        const b = el("button", "", label);
+        b.onclick = () => desk(awb, act);
+        btns.append(b);
+      }
+    }
+    info.append(btns);
+    const msgs = el("div", ""); msgs.id = "msgs";
+    for (const m of convo.messages) {
+      const d = el("div", "m " + (m.by === "desk" ? "desk" : m.from), m.text);
+      d.append(el("small", "", (m.by === "desk" ? "desk · " : m.from === "agent" ? "bot · " : "") + m.at));
+      msgs.append(d);
+    }
+    box.append(info, msgs);
+    if (convo.status !== "opted_out") {
+      const form = el("form", ""); form.id = "reply";
+      const input = el("input", ""); input.placeholder = "Reply as desk (takes over from bot)"; input.required = true;
+      form.append(input, el("button", "", "Send"));
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        await fetch(api + "/" + awb + "/reply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: input.value }) });
+        refresh();
+      };
+      box.append(form);
+    } else {
+      box.append(el("div", "empty", "Customer opted out. Nobody may message them."));
+    }
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  // BLOCK: desk buttons. Resolve asks what happened, for the rescued % metric
+  async function desk(awb, action) {
+    let outcome = null;
+    if (action === "resolve") {
+      outcome = prompt("Outcome? reattempt / address / payment-mode / rto / other", "reattempt");
+      if (outcome === null) return;
+    }
+    await fetch(api + "/" + awb + "/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, outcome }) });
+    refresh();
+  }
+
+  for (const id of ["q", "fstatus", "fbrand"]) document.getElementById(id).oninput = showList;
+  refresh();
+  setInterval(refresh, 15000);   // new customer messages show up without reloading
+</script>
+</body>
+</html>

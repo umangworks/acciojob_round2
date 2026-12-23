@@ -30,6 +30,8 @@ REPLIES = {
         "opted_out": "You won't receive any more messages from us. Thank you.",
         "unclear": "Sorry, I didn't understand. Would you like us to deliver again, or something else?",
         "handoff": "Sorry, we couldn't update this automatically. Our delivery team will contact you shortly.",
+        "desk": "Thanks for telling us. Our delivery team will check this and contact you shortly.",
+        "reminder": "Just checking in: your {brand} order is still with us. Reply here to fix the delivery, or STOP to stop messages.",
     },
     "hinglish": {
         "ask_reattempt": "Hum kab deliver karein? Hum {dates} ko aa sakte hain, subah, dopahar ya shaam.",
@@ -57,6 +59,8 @@ REPLIES = {
         "opted_out": "Aapko ab humse koi message nahi aayega. Dhanyavaad.",
         "unclear": "Maaf kijiye, samajh nahi aaya. Kya hum dobara deliver karein, ya kuch aur?",
         "handoff": "Maaf kijiye, yeh abhi automatic update nahi ho paya. Hamari delivery team jaldi aapse sampark karegi.",
+        "desk": "Batane ke liye shukriya. Hamari delivery team ise check karke jaldi aapse sampark karegi.",
+        "reminder": "Bas yaad dila rahe hain: aapka {brand} order abhi hamare paas hai. Delivery ke liye yahan reply karein, ya messages band karne ke liye STOP likhein.",
     },
     "hi": {
         "ask_reattempt": "हम कब डिलीवर करें? हम {dates} को सुबह, दोपहर या शाम आ सकते हैं।",
@@ -84,6 +88,8 @@ REPLIES = {
         "opted_out": "अब आपको हमारी ओर से कोई संदेश नहीं आएगा। धन्यवाद।",
         "unclear": "क्षमा करें, समझ नहीं आया। क्या हम दोबारा डिलीवर करें, या कुछ और?",
         "handoff": "क्षमा करें, यह अभी अपने आप अपडेट नहीं हो पाया। हमारी डिलीवरी टीम जल्द आपसे संपर्क करेगी।",
+        "desk": "बताने के लिए धन्यवाद। हमारी डिलीवरी टीम इसकी जाँच करके जल्द आपसे संपर्क करेगी।",
+        "reminder": "बस याद दिला रहे हैं: आपका {brand} ऑर्डर अभी हमारे पास है। डिलीवरी के लिए यहाँ जवाब दें, या मैसेज बंद करने के लिए STOP लिखें।",
     },
     "ta": {
         "ask_reattempt": "எப்போது டெலிவரி செய்யலாம்? {dates} அன்று காலை, மதியம் அல்லது மாலை வரலாம்.",
@@ -111,6 +117,8 @@ REPLIES = {
         "opted_out": "இனி எங்களிடமிருந்து செய்திகள் வராது. நன்றி.",
         "unclear": "மன்னிக்கவும், புரியவில்லை. மீண்டும் டெலிவரி செய்யலாமா, அல்லது வேறு ஏதாவது?",
         "handoff": "மன்னிக்கவும், இதை தானாக புதுப்பிக்க முடியவில்லை. எங்கள் டெலிவரி குழு விரைவில் உங்களைத் தொடர்புகொள்ளும்.",
+        "desk": "தெரிவித்ததற்கு நன்றி. எங்கள் டெலிவரி குழு இதைச் சரிபார்த்து விரைவில் உங்களைத் தொடர்புகொள்ளும்.",
+        "reminder": "ஒரு நினைவூட்டல்: உங்கள் {brand} ஆர்டர் இன்னும் எங்களிடம் உள்ளது. டெலிவரிக்கு இங்கே பதில் அனுப்புங்கள், அல்லது செய்திகளை நிறுத்த STOP என அனுப்புங்கள்.",
     },
 }
 

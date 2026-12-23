@@ -1,15 +1,21 @@
+import os
+import secrets
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
 import db
+import poller
 import tms
 from agent import pll
+from agent.slots import now
 
 app = FastAPI()
-db.setup()   # create the table if it's not there yet
+db.setup()      # create the table if it's not there yet
+poller.start()  # background: new NDRs -> chats, reminders
 
 
 @app.get("/health")
@@ -58,3 +64,72 @@ def send_message(awb: str, msg: Message):
     pll.handle(convo, msg.text, msg.pick)
     db.save(convo)
     return view(convo)
+
+
+# ---------------- ops console (desk) ----------------
+
+# BLOCK: password gate: browser asks once, any username, password = ADMIN_PASSWORD env var
+basic = HTTPBasic()
+
+
+def desk_only(creds: HTTPBasicCredentials = Depends(basic)):
+    if not secrets.compare_digest(creds.password, os.environ["ADMIN_PASSWORD"]):
+        raise HTTPException(401, "Wrong password", headers={"WWW-Authenticate": "Basic"})
+
+
+@app.get("/admin/chats", response_class=HTMLResponse, dependencies=[Depends(desk_only)])
+def admin_page():
+    return Path("admin.html").read_text(encoding="utf-8")
+
+
+# BLOCK: list of all chats + the metrics bar
+@app.get("/api/admin/chats", dependencies=[Depends(desk_only)])
+def admin_list():
+    return {"chats": db.list_chats(), "metrics": db.metrics()}
+
+
+# BLOCK: one chat in full: messages + shipment details (desk may see name/phone/address to call the customer)
+@app.get("/api/admin/chats/{awb}", dependencies=[Depends(desk_only)])
+def admin_chat(awb: str):
+    convo = db.load(awb)
+    if not convo:
+        raise HTTPException(404, "No chat for this shipment")
+    return convo
+
+
+# BLOCK: desk buttons: take over (bot goes quiet), hand back to bot, mark resolved
+DESK_STATUS = {"takeover": "human", "handback": "open", "resolve": "done"}
+
+
+class DeskAction(BaseModel):
+    action: str            # takeover / handback / resolve
+    outcome: str | None = None
+
+
+@app.post("/api/admin/chats/{awb}/status", dependencies=[Depends(desk_only)])
+def admin_status(awb: str, act: DeskAction):
+    convo = admin_chat(awb)
+    if convo["status"] == "opted_out" or act.action not in DESK_STATUS:
+        raise HTTPException(400, "Not allowed")   # customer said STOP: nobody messages them, not even the desk
+    convo["status"] = DESK_STATUS[act.action]
+    convo["pending"] = None
+    if act.action == "resolve":
+        convo["outcome"] = act.outcome            # ponytail: desk does the TMS change itself; console only records it
+    db.save(convo)
+    return convo
+
+
+# BLOCK: desk types a reply: shows in the customer's chat like a bot card; taking over happens automatically
+class DeskReply(BaseModel):
+    text: str
+
+
+@app.post("/api/admin/chats/{awb}/reply", dependencies=[Depends(desk_only)])
+def admin_reply(awb: str, msg: DeskReply):
+    convo = admin_chat(awb)
+    if convo["status"] == "opted_out":
+        raise HTTPException(400, "Customer opted out")
+    convo["status"] = "human"
+    convo["messages"].append({"from": "agent", "by": "desk", "text": msg.text, "at": now()})
+    db.save(convo)
+    return convo
