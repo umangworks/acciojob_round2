@@ -64,10 +64,12 @@
     const box = document.getElementById("metrics");
     box.innerHTML = "";
     const med = m.median_minutes_to_resolve == null ? "–" : m.median_minutes_to_resolve + " min";
-    const cost = m.rupees_per_rescue == null ? "–" : "₹" + m.rupees_per_rescue;
+    const cost = m.rupees_per_rescue == null ? "–" : "₹" + m.rupees_per_rescue;   // 4 decimals: real cost is a few paise
     for (const [label, v] of [["Contacted", m.contacted], ["Resolved", m.resolved], ["Rescued", m.rescued_pct + "%"],
-                              ["RTO", m.rto_pct + "%"], ["Median time to resolve", med], ["AI cost per rescue", cost]]) {
+                              ["RTO", m.rto_pct + "%"], ["Median time to resolve", med], ["AI cost per rescue", cost],
+                              ["AI spend", "₹" + m.llm_rupees], ["Per AI message", m.rupees_per_call == null ? "–" : "₹" + m.rupees_per_call]]) {
       const t = el("div", "tile"); t.append(el("div", "", v), el("span", "", label)); box.append(t);
+      if (label === "AI spend") t.title = `${m.llm_calls} LLM calls · ${m.tokens_in} tokens in · ${m.tokens_out} out`;   // hover for detail
     }
   }
 
@@ -122,7 +124,7 @@
                 el("div", "", "Courier said: " + (n.courier_remark || "-")),
                 el("div", "", "Status: " + convo.status + (convo.outcome ? " · outcome: " + convo.outcome : "")));
     const btns = el("div", "btns");
-    const noContact = ["opted_out", "closed"].includes(convo.status);   // nobody may message the customer on these
+    const noContact = ["opted_out", "closed", "done"].includes(convo.status);   // chat ended: nobody messages the customer
     if (convo.status !== "opted_out") {
       const acts = noContact ? [["resolve", "Mark resolved"]] : [["takeover", "Take over"], ["handback", "Hand back to bot"], ["resolve", "Mark resolved"]];
       for (const [act, label] of acts) {
@@ -150,7 +152,8 @@
       };
       box.append(form);
     } else {
-      box.append(el("div", "empty", convo.status === "closed" ? "Chat closed: we told the customer we won't message again." : "Customer opted out. Nobody may message them."));
+      box.append(el("div", "empty", { closed: "Chat closed: we told the customer we won't message again.", done: "Fixed and written to TMS. Chat ended.",
+                                     opted_out: "Customer opted out. Nobody may message them." }[convo.status]));
     }
     msgs.scrollTop = msgs.scrollHeight;
   }

@@ -97,6 +97,7 @@ def ask_llm(convo, text):
     out = llm.classify(prompt, masked)
     # BLOCK: tokens this chat used, for cost per rescued shipment (ponytail: global counter diff, fine with one worker)
     t = convo.setdefault("tokens", {"in": 0, "out": 0})
+    t["calls"] = t.get("calls", 0) + 1
     t["in"] += llm.usage["input_tokens"] - before["input_tokens"]
     t["out"] += llm.usage["output_tokens"] - before["output_tokens"]
     log.info("LLM saw: %s | returned: %s", masked, out)   # masked text only, safe to log

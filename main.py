@@ -111,9 +111,9 @@ def admin_status(awb: str, act: DeskAction):
     convo = admin_chat(awb)
     if convo["status"] == "opted_out" or act.action not in DESK_STATUS:
         raise HTTPException(400, "Not allowed")   # customer said STOP: nobody messages them, not even the desk
-    if convo["status"] == "closed" and act.action != "resolve":
-        raise HTTPException(400, "Chat closed")   # bot promised "we won't message you again": desk may only record the outcome
-    if convo["status"] != "closed":                # closed stays closed, so it can't be reopened by accident
+    if convo["status"] in ("closed", "done") and act.action != "resolve":
+        raise HTTPException(400, "Chat ended")    # done = fixed, closed = we promised silence: desk may only record the outcome
+    if convo["status"] not in ("closed", "done"):  # ended chats stay ended, so they can't be reopened by accident
         convo["status"] = DESK_STATUS[act.action]
     convo["pending"] = None
     if act.action == "resolve":
@@ -130,8 +130,8 @@ class DeskReply(BaseModel):
 @app.post("/api/admin/chats/{awb}/reply", dependencies=[Depends(desk_only)])
 def admin_reply(awb: str, msg: DeskReply):
     convo = admin_chat(awb)
-    if convo["status"] in ("opted_out", "closed"):
-        raise HTTPException(400, "Customer can't be messaged on this chat")
+    if convo["status"] in ("opted_out", "closed", "done"):
+        raise HTTPException(400, "Chat ended: customer can't be messaged on it")
     convo["status"] = "human"
     convo["messages"].append({"from": "agent", "by": "desk", "text": msg.text, "at": now()})
     db.save(convo)

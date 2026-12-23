@@ -44,9 +44,9 @@ def list_chats():
     return [dict(zip(keys, r)) for r in rows]
 
 
-# BLOCK: LLM price (Cerebras gpt-oss-120b, USD per million tokens) and exchange rate. Check pricing page before demo
-PRICE_IN = float(os.environ.get("LLM_USD_PER_M_IN", "0.25"))
-PRICE_OUT = float(os.environ.get("LLM_USD_PER_M_OUT", "0.69"))
+# BLOCK: LLM price (Cerebras gpt-oss-120b, USD per million tokens, Cerebras pricing page 23 Dec) and exchange rate
+PRICE_IN = float(os.environ.get("LLM_USD_PER_M_IN", "0.35"))
+PRICE_OUT = float(os.environ.get("LLM_USD_PER_M_OUT", "0.75"))
 USD_INR = float(os.environ.get("USD_INR", "86"))
 
 
@@ -60,15 +60,17 @@ def metrics():
                 count(*) FILTER (WHERE outcome = 'rto'),
                 round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - started_at) / 60)
                        FILTER (WHERE resolved_at IS NOT NULL))::numeric),
-                coalesce(sum((convo->'tokens'->>'in')::int), 0), coalesce(sum((convo->'tokens'->>'out')::int), 0)
+                coalesce(sum((convo->'tokens'->>'in')::int), 0), coalesce(sum((convo->'tokens'->>'out')::int), 0),
+                coalesce(sum((convo->'tokens'->>'calls')::int), 0)
             FROM conversations""").fetchone()
-    contacted, resolved, rescued, rto, median, tin, tout = r
+    contacted, resolved, rescued, rto, median, tin, tout, calls = r
     pct = lambda n: round(100 * n / contacted) if contacted else 0
     # BLOCK: cost per rescue = LLM spend on ALL chats (failed ones too) / rescued shipments
     rupees = (tin * PRICE_IN + tout * PRICE_OUT) / 1e6 * USD_INR
     return {"contacted": contacted, "resolved": resolved, "rescued": rescued, "rescued_pct": pct(rescued),
             "rto_pct": pct(rto), "median_minutes_to_resolve": median,
-            "llm_rupees": round(rupees, 2), "rupees_per_rescue": round(rupees / rescued, 2) if rescued else None}
+            "llm_rupees": round(rupees, 4), "rupees_per_rescue": round(rupees / rescued, 4) if rescued else None,
+            "llm_calls": calls, "tokens_in": tin, "tokens_out": tout, "rupees_per_call": round(rupees / calls, 4) if calls else None}
 
 
 # BLOCK: chats where the bot spoke last and the customer has been quiet for a while (for the reminder)
