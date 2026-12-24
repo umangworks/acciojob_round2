@@ -8,7 +8,7 @@ from pathlib import Path
 import tms
 from agent import llm
 from agent.privacy import looks_like_address, mask, parse_address, unmask
-from agent.replies import REPLIES, say
+from agent.replies import say
 from agent.slots import IST, SLOT_END, allowed_dates, nice, now, open_slots, tomorrow
 
 PROMPT = Path(__file__).with_name("system_prompt.txt").read_text(encoding="utf-8")
@@ -82,9 +82,19 @@ def decide(convo, text, pick=None):
     intent = out.get("intent", "unclear")
     if out.get("slot") == "next":       # "in an hour" is always a re-attempt, even if the LLM hedged
         intent = "reattempt"
-    if out.get("language") in REPLIES:
-        convo["lang"] = out["language"]
+    convo["lang"] = pick_language(text, out.get("language"), convo["lang"])
     return act(convo, intent, out, secrets)
+
+
+# BLOCK: language: the script decides Hindi / Tamil; the LLM only picks English vs Hinglish; short replies ("yes", "haan") never switch it
+def pick_language(text, guess, current):
+    if re.search(r"[\u0900-\u097F]", text):             # Devanagari letters
+        return "hi"
+    if re.search(r"[\u0B80-\u0BFF]", text):             # Tamil letters
+        return "ta"
+    if len(text.split()) <= 3:
+        return current
+    return {"en": "en", "hinglish": "hinglish", "hi": "hinglish"}.get(guess, current)   # Hindi in Roman letters = Hinglish
 
 
 def ask_llm(convo, text):

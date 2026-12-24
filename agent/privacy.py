@@ -37,14 +37,16 @@ def looks_like_address(convo, text):
     return bool(re.search(r"(?<!\d)\d{6}(?!\d)", digits))         # otherwise only a real pincode counts
 
 
-# BLOCK: split an address: pincode = last 5-6 digit number (5 kept so we can reject it), landmark = "near X" / "X ke paas"
-LANDMARK = [r"\bnear\s+([^,.]+)", r"([^,.]+?)\s+(?:ke\s+paas|के\s+पास|அருகில்)", r"\bopp(?:osite|\.)?\s+([^,.]+)"]
-FILLER = r"^\s*(?:(?:my\s+)?(?:new\s+)?address\s+(?:is|galat\s+hai|wrong\s+hai|hai)?|sorry|naya\s+address)[\s.,:-]*"
+# BLOCK: split an address: pincode = last 5-6 digit number (5 kept so we can reject it), landmark = "landmark X" / "near X" / "X ke paas"
+LANDMARK = [r"\blandmark[\s:-]+([^,.।]+)", r"\bnear\s+([^,.।]+)", r"([^,.।]+?)\s+(?:ke\s+paas|के\s+पास|அருகில்)",
+            r"\bopp(?:osite|\.)?\s+([^,.।]+)"]
+PIN_WORD = r"(?:\b(?:pin\s*code|pincode|pin)\b|पिन\s*कोड|पिनकोड|பின்கோடு)[\s:-]*"
+START = r"\b(?:flat|house|plot|door|shop|h\.?\s?no)\b|\b[a-z]?-?\d"     # where the real address begins
 
 
 def parse_address(text):
     pins = re.findall(r"(?<!\d)\d{5,6}(?!\d)", text)
-    rest = re.sub(r"(?i)\b(?:pin\s*code|pincode|pin)\b[\s:-]*", " ", text)
+    rest = re.sub(PIN_WORD, " ", text, flags=re.I)
     for p in pins:
         rest = rest.replace(p, " ")
     landmark = None
@@ -53,9 +55,12 @@ def parse_address(text):
         if m:
             landmark, rest = m.group(1).strip(), rest.replace(m.group(0), " ")
             break
-    rest = re.sub(FILLER, "", rest.strip(), flags=re.I)
-    line1 = re.sub(r"\s*,(?:\s*,)+", ",", re.sub(r"\s+", " ", rest)).strip(" ,.-")
-    # ponytail: filler words ("hai", "sorry") can stay in line1; the customer sees it and taps Change if it's wrong
-    if not (re.search(r"\d", line1) or len(line1.split()) >= 3):
+    # BLOCK: drop the lead-in ("The address is wrong. It is ..."): the address starts at the first house word or number
+    parts = re.split(r"(?<=[.।:])\s+", rest)               # sentences; keep from the first one with a number in it
+    rest = " ".join(parts[next((i for i, x in enumerate(parts) if re.search(r"\d", x)), 0):])
+    m = re.search(START, rest, re.I)
+    rest = rest[m.start():] if m else rest
+    line1 = re.sub(r"\s*,(?:\s*,)+", ",", re.sub(r"\s+", " ", rest)).strip(" ,.-।")
+    if not re.search(r"\d", line1):
         line1 = None                                       # "Sorry, 411021 hai" = just a pincode fix, keep earlier line1
     return {"line1": line1, "landmark": landmark, "pincode": pins[-1] if pins else None}

@@ -7,7 +7,7 @@ import tms
 from agent import llm, pll, privacy, replies, slots
 
 # BLOCK: fake LLM: message -> what a correct LLM would return
-day_after = slots.allowed_dates()[2].isoformat() if len(slots.allowed_dates()) > 2 else None
+day_after = slots.allowed_dates()[-1].isoformat()   # latest allowed day: works at any hour, any weekday
 FAKE = {
     "Main ghar pe nahi tha, parso subah theek hai": {"intent": "reattempt", "language": "hinglish", "date": day_after, "slot": "morning"},
     "Thanks": {"intent": "unclear", "language": "en"},
@@ -78,6 +78,13 @@ a = privacy.parse_address("Address galat hai. Flat 302, Shanti Apartments, Secto
 assert a == {"line1": "Flat 302, Shanti Apartments, Sector 21", "landmark": "SBI ATM", "pincode": "41102"}, a
 assert privacy.parse_address("Sorry, 411021 hai") == {"line1": None, "landmark": None, "pincode": "411021"}
 assert privacy.parse_address("12 MG Road near Metro station 560001")["landmark"] == "Metro station"
+
+print("6b. language: script wins, short replies don't flip it")
+assert pll.pick_language("हाँ, सही है", "hinglish", "en") == "hi"
+assert pll.pick_language("ஆம், சரி", "en", "hinglish") == "ta"
+assert pll.pick_language("Haan sahi hai", "hi", "hinglish") == "hinglish"
+assert pll.pick_language("Main ghar pe nahi tha, parso subah theek hai", "hi", "en") == "hinglish"
+assert pll.pick_language("I was travelling, deliver day after tomorrow", "en", "hinglish") == "en"
 
 print("7. TMS refuses the write -> handoff message, desk queue, no crash")
 real_write = tms.write
