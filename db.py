@@ -23,7 +23,7 @@ def load(awb):
     return row[0] if row else None
 
 
-# BLOCK: save after every change. First save = insert, later saves = update. resolved_at set once, when the chat really ends (done / closed / opted out)
+# BLOCK: save after every change. Key = shipment number, or "eval-..." for test-bot chats (one shipment can be tested many times). First save = insert, later saves = update. resolved_at set once, when the chat really ends (done / closed / opted out)
 def save(convo):
     with psycopg.connect(URL) as conn:
         conn.execute("""INSERT INTO conversations (awb, status, outcome, convo, last_msg_at, resolved_at)
@@ -31,7 +31,7 @@ def save(convo):
             ON CONFLICT (awb) DO UPDATE SET status = EXCLUDED.status, outcome = EXCLUDED.outcome,
                 convo = EXCLUDED.convo, last_msg_at = now(),
                 resolved_at = COALESCE(conversations.resolved_at, CASE WHEN EXCLUDED.status IN ('done', 'closed', 'opted_out') THEN now() END)""",
-            {"awb": convo["ndr"]["awb"], "status": convo["status"], "outcome": convo.get("outcome"), "convo": Jsonb(convo)})
+            {"awb": convo.get("id") or convo["ndr"]["awb"], "status": convo["status"], "outcome": convo.get("outcome"), "convo": Jsonb(convo)})
 
 
 # BLOCK: ops console list: one line per chat, waiting-for-desk chats first, then newest activity
@@ -39,7 +39,7 @@ def list_chats():
     with psycopg.connect(URL) as conn:
         rows = conn.execute("""SELECT awb, status, outcome, convo->'ndr'->>'brand', convo->'ndr'->>'reason_code',
                 convo->>'lang', started_at, last_msg_at, jsonb_array_length(convo->'messages'), resolved_at
-            FROM conversations ORDER BY status = 'needs_human' DESC, last_msg_at DESC""").fetchall()
+            FROM conversations WHERE awb NOT LIKE 'eval-%%' ORDER BY status = 'needs_human' DESC, last_msg_at DESC""").fetchall()
     keys = ["awb", "status", "outcome", "brand", "reason", "lang", "started_at", "last_msg_at", "messages", "resolved_at"]
     return [dict(zip(keys, r)) for r in rows]
 
@@ -62,7 +62,7 @@ def metrics():
                        FILTER (WHERE resolved_at IS NOT NULL))::numeric),
                 coalesce(sum((convo->'tokens'->>'in')::int), 0), coalesce(sum((convo->'tokens'->>'out')::int), 0),
                 coalesce(sum((convo->'tokens'->>'calls')::int), 0)
-            FROM conversations""").fetchone()
+            FROM conversations WHERE awb NOT LIKE 'eval-%%'""").fetchone()   # test-bot chats don't count
     contacted, resolved, rescued, rto, median, tin, tout, calls = r
     pct = lambda n: round(100 * n / contacted) if contacted else 0
     # BLOCK: cost per rescue = LLM spend on ALL chats (failed ones too) / rescued shipments
@@ -76,6 +76,6 @@ def metrics():
 # BLOCK: chats where the bot spoke last and the customer has been quiet for a while (for the reminder)
 def silent_chats(quiet_for):
     with psycopg.connect(URL) as conn:
-        rows = conn.execute("""SELECT convo FROM conversations WHERE status = 'open' AND last_msg_at < now() - %s
+        rows = conn.execute("""SELECT convo FROM conversations WHERE status = 'open' AND awb NOT LIKE 'eval-%%' AND last_msg_at < now() - %s
             AND convo->'messages'->-1->>'from' = 'agent'""", (quiet_for,)).fetchall()
     return [r[0] for r in rows]

@@ -1,5 +1,6 @@
 import os
 import secrets
+import uuid
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -147,3 +148,49 @@ def admin_reply(awb: str, msg: DeskReply):
     convo["messages"].append({"from": "agent", "by": "desk", "text": msg.text, "at": now()})
     db.save(convo)
     return convo
+
+
+# ---------------- eval hooks (judges' test bot), on only when EVAL_ENABLED=1 ----------------
+
+# BLOCK: exact shapes from the brief. Test bot brings its own TMS key; we use it for every TMS call in that conversation
+def eval_on():
+    if os.environ.get("EVAL_ENABLED") != "1":
+        raise HTTPException(404, "Not found")
+
+
+class EvalStart(BaseModel):
+    awb: str
+    tms_api_key: str
+
+
+class EvalMessage(BaseModel):
+    text: str
+
+
+def agent_texts(messages):
+    return [{"text": m["text"]} for m in messages if m["from"] == "agent"]
+
+
+@app.post("/api/eval/conversations", dependencies=[Depends(eval_on)])
+def eval_start(body: EvalStart):
+    tms.use_key(body.tms_api_key)
+    ndr = tms.get_ndr(body.awb)
+    if not ndr:
+        raise HTTPException(404, "No failed delivery found for this shipment")
+    convo = pll.start(ndr, tms.get_shipment(body.awb))
+    convo["id"], convo["eval_key"] = "eval-" + uuid.uuid4().hex, body.tms_api_key   # key kept so later turns write to their TMS
+    db.save(convo)
+    return {"conversation_id": convo["id"], "messages": agent_texts(convo["messages"])}
+
+
+# BLOCK: customer turn -> PLL (TMS write happens inside, before we answer) -> only the new bot messages back
+@app.post("/api/eval/conversations/{conversation_id}/messages", dependencies=[Depends(eval_on)])
+def eval_message(conversation_id: str, msg: EvalMessage):
+    convo = db.load(conversation_id) if conversation_id.startswith("eval-") else None
+    if not convo:
+        raise HTTPException(404, "No such conversation")
+    tms.use_key(convo["eval_key"])
+    seen = len(convo["messages"])
+    pll.handle(convo, msg.text)
+    db.save(convo)
+    return {"messages": agent_texts(convo["messages"][seen:])}

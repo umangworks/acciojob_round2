@@ -1,4 +1,5 @@
 """The only file that talks to Dellivery's TMS."""
+import contextvars
 import hashlib
 import json
 import os
@@ -12,29 +13,37 @@ load_dotenv()
 BASE = os.environ["TMS_BASE_URL"]
 KEY = os.environ["TMS_API_KEY"]
 
-# BLOCK: rate limit: at most one call every 2 seconds (= 30 a minute)
+# BLOCK: which TMS key this request uses. Default = ours; the eval test bot brings its own key per conversation
+_key = contextvars.ContextVar("tms_key", default=KEY)   # per request: FastAPI runs each request in its own context copy
+
+
+def use_key(key):
+    _key.set(key)
+
+
+# BLOCK: rate limit: at most one call every 2 seconds (= 30 a minute) PER KEY, since TMS limits each key separately
 # ponytail: per-process lock; if we ever run 2+ processes on one key, move it to the database
 _lock = threading.Lock()
-_next_free = 0.0
+_next_free = {}
 
 
-def wait_turn():
-    global _next_free
+def wait_turn(key):
     with _lock:
         now = time.monotonic()
-        wait = _next_free - now
-        _next_free = max(now, _next_free) + 2
+        wait = _next_free.get(key, 0.0) - now
+        _next_free[key] = max(now, _next_free.get(key, 0.0)) + 2
     if wait > 0:
         time.sleep(wait)
 
 
 # BLOCK: every request goes through here: retries 429 / 500 / dropped connections, stops on our mistakes
 def call(method, path, params=None, body=None, idem_key=None):
-    headers = {"Authorization": "Bearer " + KEY}
+    key = _key.get()
+    headers = {"Authorization": "Bearer " + key}
     if idem_key:
         headers["Idempotency-Key"] = idem_key
     for attempt in range(5):
-        wait_turn()
+        wait_turn(key)
         try:
             r = httpx.request(method, BASE + path, params=params, json=body, headers=headers, timeout=10)
         except httpx.TransportError:

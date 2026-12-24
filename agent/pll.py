@@ -7,7 +7,7 @@ from pathlib import Path
 
 import tms
 from agent import llm
-from agent.privacy import mask, unmask
+from agent.privacy import looks_like_address, mask, parse_address, unmask
 from agent.replies import REPLIES, say
 from agent.slots import IST, SLOT_END, allowed_dates, nice, now, open_slots, tomorrow
 
@@ -72,9 +72,11 @@ def decide(convo, text, pick=None):
         convo["reattempt_draft"] = {"date": pick.get("date"), "slot": pick.get("slot")}
         return reattempt_step(convo)
 
-    # BLOCK: Yes / No buttons skip the LLM; anything typed goes: mask -> LLM
+    # BLOCK: Yes / No buttons skip the LLM; addresses are split by us (never sent to the LLM); anything else: mask -> LLM
     if text.strip() in BUTTONS:
         out, secrets = BUTTONS[text.strip()], {}
+    elif looks_like_address(convo, text):
+        out, secrets = {"intent": "address_update", **parse_address(text)}, {}
     else:
         out, secrets = ask_llm(convo, text)
     intent = out.get("intent", "unclear")
