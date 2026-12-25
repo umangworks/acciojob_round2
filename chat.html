@@ -31,13 +31,11 @@
   .book { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: 16px; background: #075e54; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
   .book:disabled { background: #b5c9c5; cursor: default; }
   .yesno { display: flex; border-top: 1px solid #e9edef; }
-  .yesno button { flex: 1; padding: 10px; border: 0; background: none; font-size: 15px; font-weight: 600; cursor: pointer;
-                 transition: background-color .25s ease-in, color .25s ease-in; }
+  .yesno button { flex: 1; padding: 10px; border: 0; background: #fff; color: #008069; font-size: 15px; font-weight: 600; cursor: pointer;
+                 transition: background-color .25s ease-in, transform .08s ease-out; }
   .yesno button + button { border-left: 1px solid #e9edef; }   /* grey divider between the two halves */
-  .yesno .Confirm { background: #e3f4e8; color: #1b7f3b; }
-  .yesno .Change { background: #fff4cc; color: #8a6500; }
-  .yesno .Confirm:hover { background: #1b7f3b; color: #fff; }
-  .yesno .Change:hover { background: #f4b400; color: #fff; }
+  .yesno button:hover { background: #f5f6f6; }
+  .yesno button:active { transform: scale(.95); background: #e9edef; }   /* pressed: pushes in a little */
   form { display: flex; gap: 8px; padding: 8px; background: #f0f0f0; }
   input { flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; font-size: 16px; }
   form button { padding: 10px 16px; border: 0; border-radius: 20px; background: #075e54; color: #fff; font-size: 16px; }
