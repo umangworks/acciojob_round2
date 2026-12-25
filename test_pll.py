@@ -10,7 +10,6 @@ from agent import llm, pll, privacy, replies, slots
 day_after = slots.allowed_dates()[-1].isoformat()   # latest allowed day: works at any hour, any weekday
 FAKE = {
     "Main ghar pe nahi tha, parso subah theek hai": {"intent": "reattempt", "language": "hinglish", "date": day_after, "slot": "morning"},
-    "Thanks": {"intent": "unclear", "language": "en"},
     "Haan sahi hai": {"intent": "confirm_yes", "language": "hinglish"},
     "Discount do toh le lunga": {"intent": "discount_request", "language": "hinglish"},
 }

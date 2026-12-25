@@ -1,14 +1,16 @@
-"""The only file that talks to the LLM. Works with any OpenAI-style API (Groq for dev, Cerebras for live)."""
+"""The only file that talks to the LLM (Cerebras gpt-oss-120b, OpenAI-style API)."""
 import json
+import logging
 import os
 
 import httpx
 from dotenv import load_dotenv
 
 load_dotenv()
-BASE = os.environ["LLM_BASE_URL"]      # e.g. https://api.groq.com/openai/v1
+log = logging.getLogger("uvicorn.error")
+BASE = os.environ["LLM_BASE_URL"]      # https://api.cerebras.ai/v1
 KEY = os.environ["LLM_API_KEY"]
-MODEL = os.environ["LLM_MODEL"]        # e.g. openai/gpt-oss-120b (Groq) or gpt-oss-120b (Cerebras)
+MODEL = os.environ["LLM_MODEL"]        # gpt-oss-120b
 EFFORT = os.environ.get("LLM_REASONING_EFFORT", "low")   # low / medium / high: more = smarter but pricier
 
 # BLOCK: running token count, so we can work out cost per rescued shipment later
@@ -40,6 +42,6 @@ def classify(system_prompt, message):
             usage["output_tokens"] += data["usage"]["completion_tokens"]
             return json.loads(data["choices"][0]["message"]["content"])
         except (httpx.HTTPError, json.JSONDecodeError, KeyError) as e:
-            print("LLM failed:", e)
+            log.warning("LLM failed: %s", e)
     # BLOCK: LLM down -> treat as unclear, so the customer gets asked again instead of a crash
     return {"intent": "unclear"}
