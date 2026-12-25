@@ -5,17 +5,17 @@ from zoneinfo import ZoneInfo
 IST = ZoneInfo("Asia/Kolkata")
 
 
-# BLOCK: slots end at 12:00, 16:00, 20:00. Today, a slot is only open if it ends more than an hour from now
+# BLOCK: slots end at 12:00, 16:00, 20:00. A slot is open until it ends
 SLOT_END = {"morning": 12, "afternoon": 16, "evening": 20}
 
 
 def open_slots(day):
-    soon = datetime.now(IST) + timedelta(hours=1)
-    if day != soon.date() and day != datetime.now(IST).date():
+    now = datetime.now(IST)
+    if day > now.date():
         return list(SLOT_END)
-    if soon.date() != datetime.now(IST).date():
-        return []                          # an hour from now is already tomorrow
-    return [slot for slot, end in SLOT_END.items() if soon.hour < end]
+    if day < now.date():
+        return []
+    return [slot for slot, end in SLOT_END.items() if now.hour < end]
 
 
 # BLOCK: allowed delivery dates: today (only if a slot is still open) to 3 days ahead (IST), no Sundays
