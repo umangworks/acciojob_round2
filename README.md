@@ -29,7 +29,7 @@ A chat locks once it is finished. For a fresh one, change the last digits: any n
 
 | # | Feature | Status |
 |---|---|---|
-| M1 | Discovery note | In progress: [docs/discovery.md](docs/discovery.md) |
+| M1 | Discovery note | Done: [docs/discovery.md](docs/discovery.md) |
 | M2 | TMS client: retries, backoff, rate limit, pages, no double booking | Done |
 | M3 | Conversation agent: 5 failure reasons, 4 languages, confirms back, one reminder | Done |
 | M4 | Write-back to the TMS, timeline per shipment | Done |
