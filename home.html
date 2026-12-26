@@ -4,34 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NDR Rescue Agent</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap">
 <style>
-  /* BLOCK: looks: a missed-delivery slip on a warm desk */
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box;
-         background: #eee8d5; color: #073642; font: 18px/1.6 "Courier Prime", "Courier New", monospace; }
-  .slip { width: 100%; max-width: 480px; box-sizing: border-box; padding: 44px 40px 40px; background: #fdf6e3;
-          border-radius: 3px; box-shadow: 0 1px 2px rgba(7,54,66,.12), 0 18px 40px rgba(7,54,66,.12); }
-  .small { margin: 0; font-size: 15px; color: #586e75; }
-  h1 { margin: 28px 0 16px; font-size: clamp(32px, 9vw, 42px); line-height: 1.1; font-weight: 400; font-style: italic; text-wrap: balance; }
-  .slip p.text { margin: 0 0 32px; text-wrap: pretty; }
+  /* BLOCK: looks: a missed-delivery slip, same colors, font and button as the chat page */
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; font: 16px/1.5 system-ui, sans-serif;
+         background: #ece5dd; color: #111b21; }
+  header { background: #075e54; color: #fff; padding: 12px 16px; font-weight: 600; }
+  .slip { width: min(430px, calc(100% - 32px)); margin: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+  .body { padding: 32px 28px 28px; }
+  h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; }
+  p { margin: 0; color: #54656f; font-size: 17px; text-wrap: pretty; }
   /* BLOCK: tear line, then the one link */
-  .tear { border: 0; border-top: 2px dashed #cfc8b0; margin: 0 -40px 28px; }
-  a { display: inline-block; padding: 12px 22px; border-radius: 3px; background: #073642; color: #fdf6e3;
-      font-weight: 700; text-decoration: none; transition: background-color .15s; }
-  a:hover { background: #a3401a; }
-  a:focus-visible { outline: 3px solid #268bd2; outline-offset: 3px; }
-  @media (max-width: 420px) { .slip { padding: 32px 24px 28px; } .tear { margin: 0 -24px 24px; } }
+  .stub { border-top: 2px dashed #d5dade; padding: 20px 28px 24px; }
+  a { display: block; padding: 10px; border-radius: 22px; background: #075e54; color: #fff; font-weight: 600;
+      text-align: center; text-decoration: none; }
+  a:hover { background: #064c44; }
+  a:focus-visible { outline: 3px solid #008069; outline-offset: 3px; }
 </style>
 </head>
 <body>
+<header>NDR Rescue Agent</header>
 <main class="slip">
-  <p class="small">NDR Rescue Agent</p>
-  <h1>Sorry we missed you.</h1>
-  <p class="text">There is nothing to collect at this address. Please read the README for the addresses that open the chats.</p>
-  <hr class="tear">
-  <a href="https://github.com/umangworks/acciojob_round2#readme">Read the README</a>
+  <div class="body">
+    <h1>Sorry we missed you</h1>
+    <p>There is nothing to collect at this address. Please read the README for the addresses that open the chats.</p>
+  </div>
+  <div class="stub">
+    <a href="https://github.com/umangworks/acciojob_round2#readme">Read the README</a>
+  </div>
 </main>
 </body>
 </html>
