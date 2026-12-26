@@ -11,14 +11,13 @@
   /* BLOCK: doodles: one small drawing (parcels, scooters, pins, chats) repeated behind the card */
   body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='352' height='352' fill='none' stroke='%23cfc3b4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='translate(4 24) rotate(-12 20 20)' d='M5 13 20 6l15 7v16l-15 7-15-7zM5 13l15 7 15-7M20 20v16M12 10l15 7v6'/%3E%3Cpath transform='translate(92 10) rotate(8 20 20)' d='M6 8h28v20H18l-7 7v-7H6zM12 15h16M12 21h10'/%3E%3Cpath transform='translate(180 24) rotate(-5 20 20)' d='M9 33a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM31 33a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM13 29h12c0-6 2-9 5-9L27 8h-5M5 25c0-5 3-7 7-7h7v11M5 8h10v10H5z'/%3E%3Cpath transform='translate(268 10) rotate(14 20 20)' d='M20 36C12 26 9 21 9 16a11 11 0 0 1 22 0c0 5-3 10-11 20zM20 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3Cpath transform='translate(48 112) rotate(10 20 20)' d='M20 34a14 14 0 1 0 0-28 14 14 0 0 0 0 28zM20 12v8l6 4'/%3E%3Cpath transform='translate(136 98) rotate(-7 20 20)' d='M3 10h20v18H3zM23 16h8l6 6v6H23zM11 32a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM30 32a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'/%3E%3Cpath transform='translate(224 112) rotate(12 20 20)' d='M5 10h30v20H5zM5 11l15 11 15-11'/%3E%3Cpath transform='translate(312 98) rotate(-14 20 20)' d='M9 28h22c-3-3-3-6-3-11a8 8 0 0 0-16 0c0 5 0 8-3 11zM17 32a3 3 0 0 0 6 0M20 9V6'/%3E%3Cpath transform='translate(4 200) rotate(-8 20 20)' d='M5 19 20 6l15 13M9 16v18h22V16M17 34V24h6v10'/%3E%3Cpath transform='translate(92 186) rotate(11 20 20)' d='M4 11h32v18H4zM20 25a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 16v8M31 16v8'/%3E%3Cpath transform='translate(180 200) rotate(-6 20 20)' d='M4 21l7 7L25 13M17 26l2 2 15-15'/%3E%3Cpath transform='translate(268 186) rotate(9 20 20)' d='M12 4h16v32H12zM18 31h4M12 9h16'/%3E%3Cpath transform='translate(48 288) rotate(-11 20 20)' d='M6 8h28v20H18l-7 7v-7H6zM12 15h16M12 21h10'/%3E%3Cpath transform='translate(136 274) rotate(-9 20 20)' d='M20 36C12 26 9 21 9 16a11 11 0 0 1 22 0c0 5-3 10-11 20zM20 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3Cpath transform='translate(224 288) rotate(13 20 20)' d='M5 13 20 6l15 7v16l-15 7-15-7zM5 13l15 7 15-7M20 20v16M12 10l15 7v6'/%3E%3Cpath transform='translate(312 274) rotate(6 20 20)' d='M9 33a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM31 33a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM13 29h12c0-6 2-9 5-9L27 8h-5M5 25c0-5 3-7 7-7h7v11M5 8h10v10H5z'/%3E%3Ccircle cx='68' cy='62' r='2'/%3E%3Ccircle cx='156' cy='62' r='2'/%3E%3Ccircle cx='244' cy='62' r='2'/%3E%3Ccircle cx='332' cy='62' r='2'/%3E%3Ccircle cx='112' cy='150' r='2'/%3E%3Ccircle cx='200' cy='150' r='2'/%3E%3Ccircle cx='288' cy='150' r='2'/%3E%3Ccircle cx='24' cy='150' r='2'/%3E%3Ccircle cx='68' cy='238' r='2'/%3E%3Ccircle cx='156' cy='238' r='2'/%3E%3Ccircle cx='244' cy='238' r='2'/%3E%3Ccircle cx='332' cy='238' r='2'/%3E%3Ccircle cx='112' cy='326' r='2'/%3E%3Ccircle cx='200' cy='326' r='2'/%3E%3Ccircle cx='288' cy='326' r='2'/%3E%3Ccircle cx='24' cy='326' r='2'/%3E%3C/svg%3E"); }
   header { background: #075e54; color: #fff; padding: 12px 16px; font-weight: 600; }
-  .card { width: min(680px, calc(100% - 32px)); margin: auto; background: #fff; border-radius: 12px;
-          box-shadow: 0 2px 12px rgba(0,0,0,.08); box-sizing: border-box; padding: clamp(28px, 7vw, 60px); }
-  h1 { margin: 0 0 20px; font-size: clamp(32px, 7vw, 48px); line-height: 1.1; letter-spacing: -.02em; }
-  p { margin: 0 0 14px; color: #54656f; font-size: clamp(17px, 3vw, 21px); text-wrap: pretty; }
-  p.lead { color: #111b21; }
+  .card { width: min(430px, calc(100% - 32px)); margin: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,.1);
+          box-sizing: border-box; padding: 28px; }
+  h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; }
+  p { margin: 0 0 12px; color: #54656f; font-size: 17px; text-wrap: pretty; }
   /* BLOCK: the one link */
-  a { display: block; text-align: center; margin-top: 32px; padding: 14px; border-radius: 28px; background: #075e54; color: #fff;
-      font-size: 18px; font-weight: 600; text-decoration: none; }
+  a { display: block; margin-top: 24px; padding: 10px; border-radius: 22px; background: #075e54; color: #fff; font-weight: 600;
+      text-align: center; text-decoration: none; }
   a:hover { background: #064c44; }
   a:focus-visible { outline: 3px solid #008069; outline-offset: 3px; }
 </style>
@@ -27,7 +26,7 @@
 <header>Dellivery</header>
 <main class="card">
   <h1>NDR Rescue Agent</h1>
-  <p class="lead">When a delivery fails, this agent chats with the customer and fixes it.</p>
+  <p>When a delivery fails, this agent chats with the customer and fixes it.</p>
   <p>Please read the README for the addresses that open the chats.</p>
   <a href="https://github.com/umangworks/acciojob_round2#readme">Open README</a>
 </main>
