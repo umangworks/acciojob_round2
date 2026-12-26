@@ -24,6 +24,12 @@ def health():
     return {"status": "ok"}
 
 
+# BLOCK: home page: asks visitors to read the README for the chat addresses
+@app.get("/", response_class=HTMLResponse)
+def home_page():
+    return Path("home.html").read_text(encoding="utf-8")
+
+
 # BLOCK: the chat page the customer sees
 @app.get("/chat/{awb}", response_class=HTMLResponse)
 def chat_page(awb: str):
